@@ -1,74 +1,69 @@
 """
 Generate app icon programmatically using Pillow.
-Creates a simple microphone icon for the Desktop Voice app.
+Creates a premium icon for the Sileti app with gradient-style design.
 """
 from PIL import Image, ImageDraw, ImageFont
 import os
 
 
+# Sileti brand colors
+PURPLE = (191, 90, 242, 255)      # #BF5AF2 Electric Purple
+CYAN = (50, 215, 75, 255)         # #32D74B Cyan/Green
+DARK_BG = (18, 18, 18, 255)       # #121212 Dark background
+WHITE = (255, 255, 255, 255)
+
+
 def create_app_icon(size: int = 256) -> Image.Image:
-    """Create a microphone-style app icon."""
-    # Create image with transparent background
+    """Create a premium Sileti app icon with sound wave design."""
     img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     
-    # Colors
-    bg_color = (31, 106, 165, 255)  # Blue background
-    mic_color = (255, 255, 255, 255)  # White microphone
-    
-    # Draw circular background
-    padding = size // 16
+    # Draw circular dark background
+    padding = size // 32
     draw.ellipse(
         [padding, padding, size - padding, size - padding],
-        fill=bg_color
+        fill=DARK_BG
     )
     
-    # Draw microphone body (rounded rectangle)
-    mic_width = size // 4
-    mic_height = size // 2.5
-    mic_x = (size - mic_width) // 2
-    mic_y = size // 4
-    
-    # Microphone head (rounded top)
-    draw.rounded_rectangle(
-        [mic_x, mic_y, mic_x + mic_width, mic_y + mic_height],
-        radius=mic_width // 2,
-        fill=mic_color
+    # Draw purple outer ring
+    ring_width = size // 16
+    draw.ellipse(
+        [padding, padding, size - padding, size - padding],
+        outline=PURPLE,
+        width=ring_width
     )
     
-    # Microphone stand (arc)
-    stand_width = mic_width * 1.5
-    stand_x = (size - stand_width) // 2
-    stand_y = mic_y + mic_height * 0.6
-    stand_height = mic_height * 0.5
+    # Draw stylized "S" made of sound waves
+    center_x = size // 2
+    center_y = size // 2
     
-    # Draw the U-shaped stand
-    draw.arc(
-        [stand_x, stand_y, stand_x + stand_width, stand_y + stand_height],
-        start=0, end=180,
-        fill=mic_color,
-        width=size // 20
-    )
+    # Sound wave bars (representing voice/audio)
+    bar_width = size // 14
+    bar_gap = size // 10
+    bar_heights = [0.3, 0.5, 0.7, 0.5, 0.3]  # Relative heights
     
-    # Vertical line from stand
-    line_x = size // 2
-    line_top = stand_y + stand_height // 2
-    line_bottom = size - size // 4
-    draw.line(
-        [line_x, line_top, line_x, line_bottom],
-        fill=mic_color,
-        width=size // 20
-    )
+    total_width = len(bar_heights) * bar_width + (len(bar_heights) - 1) * (bar_gap - bar_width)
+    start_x = center_x - total_width // 2
     
-    # Base
-    base_width = mic_width * 1.2
-    base_x = (size - base_width) // 2
-    base_y = line_bottom - size // 40
-    draw.rounded_rectangle(
-        [base_x, base_y, base_x + base_width, base_y + size // 15],
-        radius=size // 30,
-        fill=mic_color
-    )
+    for i, rel_height in enumerate(bar_heights):
+        bar_height = int(size * 0.4 * rel_height)
+        x = start_x + i * bar_gap
+        y = center_y - bar_height // 2
+        
+        # Gradient effect: purple to cyan across bars
+        if i < 2:
+            color = PURPLE
+        elif i == 2:
+            # Middle bar - blend color
+            color = (120, 152, 158, 255)
+        else:
+            color = CYAN
+        
+        draw.rounded_rectangle(
+            [x, y, x + bar_width, y + bar_height],
+            radius=bar_width // 2,
+            fill=color
+        )
     
     return img
 

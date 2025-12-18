@@ -1,5 +1,5 @@
 """
-System tray functionality for Desktop Voice application.
+System tray functionality for Sileti application.
 Handles minimize-to-tray and tray context menu.
 """
 import threading
@@ -63,7 +63,7 @@ class SystemTray:
         
         return pystray.Menu(
             pystray.MenuItem(
-                "Show Desktop Voice",
+                "Show Sileti",
                 self._handle_show,
                 default=True
             ),
@@ -130,9 +130,9 @@ class SystemTray:
             return
         
         self._icon = pystray.Icon(
-            name="Desktop Voice",
+            name="Sileti",
             icon=self._image,
-            title="Desktop Voice - Text to Speech",
+            title="Sileti - Voice Synthesis",
             menu=self._create_menu()
         )
         

@@ -1,5 +1,5 @@
 """
-Settings manager for Desktop Voice application.
+Settings manager for Sileti application.
 Handles persistent storage of user preferences.
 """
 import json
@@ -25,7 +25,7 @@ class SettingsManager:
         if config_dir is None:
             # Use AppData/Local on Windows
             app_data = os.environ.get("LOCALAPPDATA", os.path.expanduser("~"))
-            config_dir = os.path.join(app_data, "DesktopVoice")
+            config_dir = os.path.join(app_data, "Sileti")
         
         self._config_dir = Path(config_dir)
         self._config_file = self._config_dir / "settings.json"

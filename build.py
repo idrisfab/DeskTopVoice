@@ -1,5 +1,5 @@
 """
-Build script for Desktop Voice application.
+Build script for Sileti application.
 Generates icons and creates Windows executable using PyInstaller.
 """
 import os
@@ -11,7 +11,7 @@ def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     
     print("=" * 50)
-    print("Desktop Voice Build Script")
+    print("Sileti Build Script")
     print("=" * 50)
     
     # Step 1: Generate icons
@@ -48,7 +48,7 @@ def main():
     
     cmd = [
         sys.executable, "-m", "PyInstaller",
-        "--name=DesktopVoice",
+        "--name=Sileti",
         "--onefile",
         "--windowed",
         "--noconfirm",
@@ -56,21 +56,21 @@ def main():
         f"--add-data=assets;assets",
         "--hidden-import=pystray._win32",
         "--hidden-import=PIL._tkinter_finder",
-        "app.py"
+        "sileti_app.py"
     ]
     
     print(f"  Running: {' '.join(cmd)}")
     result = subprocess.run(cmd, cwd=base_dir)
     
     if result.returncode == 0:
-        exe_path = os.path.join(base_dir, 'dist', 'DesktopVoice.exe')
+        exe_path = os.path.join(base_dir, 'dist', 'Sileti.exe')
         print(f"\n{'=' * 50}")
         print("BUILD SUCCESSFUL!")
         print(f"{'=' * 50}")
         print(f"\nExecutable location:")
         print(f"  {exe_path}")
         print(f"\nFile size: {os.path.getsize(exe_path) / (1024*1024):.1f} MB")
-        print("\nYou can now distribute DesktopVoice.exe")
+        print("\nYou can now distribute Sileti.exe")
     else:
         print(f"\n✗ Build failed with return code {result.returncode}")
         sys.exit(1)

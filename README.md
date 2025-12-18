@@ -1,15 +1,17 @@
-# Desktop Voice
+# Sileti
 
-A modern Windows text-to-speech application using Microsoft Edge TTS with full playback controls and global hotkey support.
+A premium Windows text-to-speech application with a sleek glassmorphism interface. Powered by Microsoft Edge neural voices.
 
 ## Features
 
-- **High-quality voices** - 11 natural-sounding Microsoft Edge neural voices
-- **Playback controls** - Play, pause, stop, rewind with speed adjustment (0.5x - 2x)
-- **Global hotkey** - Speak clipboard contents from anywhere in Windows (default: Ctrl+Alt+S)
+- **Premium UI** - Cyberpunk-inspired dark mode with glassmorphism design
+- **High-quality voices** - 10 natural-sounding Microsoft Edge neural voices
+- **Floating control pill** - Elegant playback controls with speed toggle
+- **Global hotkey** - Speak clipboard from anywhere (default: Ctrl+Alt+S)
+- **Background playback** - Play audio without stealing window focus
 - **System tray** - Minimize to tray, runs in background
-- **Persistent settings** - Voice, speed, volume, and hotkey preferences saved automatically
-- **Modern UI** - Dark theme with clean, intuitive interface
+- **Skip controls** - Jump forward/back 5 seconds
+- **Toast notifications** - Elegant status updates in bottom-right corner
 
 ## Installation
 
@@ -35,7 +37,7 @@ A modern Windows text-to-speech application using Microsoft Edge TTS with full p
 
 5. **Run the application**:
    ```cmd
-   python app.py
+   python sileti_app.py
    ```
 
 ### Build Standalone Executable
@@ -46,7 +48,7 @@ To create a standalone `.exe` file:
 python build.py
 ```
 
-The executable will be created at `dist/DesktopVoice.exe`
+The executable will be created at `dist/Sileti.exe`
 
 ## Usage
 
@@ -115,11 +117,10 @@ To publish on the Microsoft Store:
 ## Project Structure
 
 ```
-DeskTopVoice/
-├── app.py              # Main application
+Sileti/
+├── sileti_app.py       # Main application (premium UI)
 ├── audio_player.py     # Pygame audio wrapper
 ├── icon.py             # Icon generation utilities
-├── generate_icons.py   # Quick icon generator
 ├── settings.py         # Settings persistence
 ├── tray.py             # System tray functionality
 ├── winvoice.py         # TTSManager class
@@ -127,20 +128,25 @@ DeskTopVoice/
 ├── requirements.txt    # Python dependencies
 ├── assets/             # Generated icons
 │   ├── app.ico
-│   ├── icon_256.png
-│   └── ...
+│   └── icon_*.png
 └── dist/               # Built executable
-    └── DesktopVoice.exe
+    └── Sileti.exe
 ```
 
 ## Version History
 
-- **1.0.0** - Initial release
-  - Text-to-speech with Edge TTS
-  - Playback controls
+- **2.0.0** - Sileti Release
+  - Premium glassmorphism UI redesign
+  - Floating control pill interface
+  - Background playback mode
+  - Toast notifications
+  - Skip forward/back 5 seconds
+  - Electric purple/cyan accent theme
+
+- **1.0.0** - Desktop Voice
+  - Initial text-to-speech with Edge TTS
+  - Basic playback controls
   - Global hotkey support
-  - System tray integration
-  - Persistent settings
 
 ## License
 
@@ -150,3 +156,7 @@ MIT License - Feel free to use and modify.
 
 - Microsoft Edge TTS for high-quality neural voices
 - CustomTkinter for the modern UI framework
+
+---
+
+**Sileti** - *Voice synthesis, refined.*
