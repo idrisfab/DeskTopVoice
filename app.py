@@ -141,7 +141,13 @@ class TTSApp(ctk.CTk):
             icon_path=icon_path if os.path.exists(icon_path) else None,
             on_show=self._show_window,
             on_quit=self._on_quit,
-            on_speak_clipboard=lambda: self.after(0, self._speak_clipboard)
+            on_speak_clipboard=lambda: self.after(0, self._speak_clipboard),
+            on_hotkey_toggle=lambda: self.after(0, self._toggle_hotkey_from_tray),
+            on_focus_toggle=lambda: self.after(0, self._toggle_focus_from_tray),
+            on_change_hotkey=lambda: self.after(0, self._on_change_hotkey),
+            get_hotkey_enabled=lambda: self._settings.hotkey_enabled,
+            get_focus_enabled=lambda: self._settings.focus_on_hotkey,
+            get_hotkey_text=lambda: self._settings.hotkey.upper(),
         )
         self._system_tray.start()
     
@@ -312,24 +318,29 @@ class TTSApp(ctk.CTk):
             print(f"Clipboard error: {e}")
             self._show_toast(f"Error: {e}")
     
-    def _on_hotkey_toggle(self) -> None:
-        """Toggle hotkey enabled/disabled."""
-        enabled = self._hotkey_enabled_var.get()
-        self._settings.hotkey_enabled = enabled
-        if enabled:
+    def _toggle_hotkey_from_tray(self) -> None:
+        """Toggle hotkey enabled/disabled from system tray."""
+        new_state = not self._settings.hotkey_enabled
+        self._settings.hotkey_enabled = new_state
+        if new_state:
             self._register_hotkey()
             self._status_label.configure(text=f"Hotkey enabled: {self._settings.hotkey.upper()}")
+            self._show_toast(f"✓ Hotkey enabled: {self._settings.hotkey.upper()}", duration=2000)
         else:
             self._unregister_hotkey()
             self._status_label.configure(text="Hotkey disabled")
+            self._show_toast("✗ Hotkey disabled", duration=2000)
     
-    def _on_focus_toggle(self) -> None:
-        """Toggle focus on hotkey setting."""
-        self._settings.focus_on_hotkey = self._focus_var.get()
-        if self._focus_var.get():
+    def _toggle_focus_from_tray(self) -> None:
+        """Toggle focus on hotkey setting from system tray."""
+        new_state = not self._settings.focus_on_hotkey
+        self._settings.focus_on_hotkey = new_state
+        if new_state:
             self._status_label.configure(text="Window will focus when hotkey pressed")
+            self._show_toast("Window will focus on hotkey", duration=2000)
         else:
             self._status_label.configure(text="Audio will play in background")
+            self._show_toast("Audio plays in background", duration=2000)
     
     def _on_change_hotkey(self) -> None:
         """Open dialog to change the global hotkey."""
@@ -394,7 +405,7 @@ class TTSApp(ctk.CTk):
         def save_hotkey():
             if captured_hotkey["value"]:
                 self._settings.hotkey = captured_hotkey["value"]
-                self._hotkey_btn.configure(text=captured_hotkey["value"].upper())
+                self._show_toast(f"✓ Hotkey set: {captured_hotkey['value'].upper()}", duration=2000)
             dialog.destroy()
             # Re-register hotkey if enabled
             if self._settings.hotkey_enabled:
@@ -624,7 +635,7 @@ class TTSApp(ctk.CTk):
         
         # Volume controls (right of play controls)
         vol_label = ctk.CTkLabel(center_frame, text="🔈", font=ctk.CTkFont(size=14))
-        vol_label.grid(row=0, column=5, padx=(20, 5))
+        vol_label.grid(row=0, column=7, padx=(20, 5))
         
         self._volume_slider = ctk.CTkSlider(
             center_frame,
@@ -635,10 +646,10 @@ class TTSApp(ctk.CTk):
             width=100
         )
         self._volume_slider.set(0.8)
-        self._volume_slider.grid(row=0, column=6, padx=(0, 5))
+        self._volume_slider.grid(row=0, column=8, padx=(0, 5))
         
         vol_label_max = ctk.CTkLabel(center_frame, text="🔊", font=ctk.CTkFont(size=14))
-        vol_label_max.grid(row=0, column=7)
+        vol_label_max.grid(row=0, column=9)
     
     def _create_status_bar(self) -> None:
         """Create status bar at bottom."""
@@ -654,48 +665,14 @@ class TTSApp(ctk.CTk):
         )
         self._status_label.grid(row=0, column=0, padx=15, pady=5, sticky="w")
         
-        # Hotkey toggle
-        hotkey_frame = ctk.CTkFrame(status_frame, fg_color="transparent")
-        hotkey_frame.grid(row=0, column=1, padx=10, pady=5)
-        
-        self._hotkey_enabled_var = ctk.BooleanVar(value=self._settings.hotkey_enabled)
-        self._hotkey_checkbox = ctk.CTkCheckBox(
-            hotkey_frame,
-            text=f"🌐 Hotkey:",
-            variable=self._hotkey_enabled_var,
-            command=self._on_hotkey_toggle,
+        # Hotkey hint (read-only display)
+        hotkey_hint = ctk.CTkLabel(
+            status_frame,
+            text=f"🌐 {self._settings.hotkey.upper()}",
             font=ctk.CTkFont(size=11),
-            checkbox_width=18,
-            checkbox_height=18
+            text_color=("gray40", "gray60")
         )
-        self._hotkey_checkbox.grid(row=0, column=0, padx=(5, 2))
-        
-        # Hotkey display/change button
-        self._hotkey_btn = ctk.CTkButton(
-            hotkey_frame,
-            text=self._settings.hotkey.upper(),
-            command=self._on_change_hotkey,
-            width=100,
-            height=24,
-            font=ctk.CTkFont(size=11),
-            fg_color=("gray70", "gray30"),
-            hover_color=("gray60", "gray40"),
-            text_color=("gray10", "gray90")
-        )
-        self._hotkey_btn.grid(row=0, column=1, padx=(2, 5))
-        
-        # Focus on hotkey toggle
-        self._focus_var = ctk.BooleanVar(value=self._settings.focus_on_hotkey)
-        self._focus_checkbox = ctk.CTkCheckBox(
-            hotkey_frame,
-            text="Focus window",
-            variable=self._focus_var,
-            command=self._on_focus_toggle,
-            font=ctk.CTkFont(size=11),
-            checkbox_width=18,
-            checkbox_height=18
-        )
-        self._focus_checkbox.grid(row=0, column=2, padx=(10, 5))
+        hotkey_hint.grid(row=0, column=1, padx=10, pady=5)
         
         # Progress bar (hidden initially)
         self._progress = ctk.CTkProgressBar(status_frame, width=150)
@@ -817,6 +794,8 @@ class TTSApp(ctk.CTk):
         self._play_btn.configure(state="normal")
         self._stop_btn.configure(state="normal")
         self._rewind_btn.configure(state="normal")
+        self._skip_back_btn.configure(state="normal")
+        self._skip_fwd_btn.configure(state="normal")
         
         # Auto-play immediately
         if self._audio_player:
@@ -850,6 +829,18 @@ class TTSApp(ctk.CTk):
             self._audio_player.rewind()
             self._play_btn.configure(text="⏸ Pause")
             self._status_label.configure(text="Playing...")
+    
+    def _on_skip_back(self) -> None:
+        """Skip back 5 seconds."""
+        if self._audio_player and self._current_audio_file:
+            self._audio_player.skip_backward(5.0)
+            self._status_label.configure(text="Skipped back 5s")
+    
+    def _on_skip_forward(self) -> None:
+        """Skip forward 5 seconds."""
+        if self._audio_player and self._current_audio_file:
+            self._audio_player.skip_forward(5.0)
+            self._status_label.configure(text="Skipped forward 5s")
     
     def _on_volume_change(self, value: float) -> None:
         """Handle volume slider change."""

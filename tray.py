@@ -16,10 +16,22 @@ class SystemTray:
         on_show: Optional[Callable] = None,
         on_quit: Optional[Callable] = None,
         on_speak_clipboard: Optional[Callable] = None,
+        on_hotkey_toggle: Optional[Callable] = None,
+        on_focus_toggle: Optional[Callable] = None,
+        on_change_hotkey: Optional[Callable] = None,
+        get_hotkey_enabled: Optional[Callable] = None,
+        get_focus_enabled: Optional[Callable] = None,
+        get_hotkey_text: Optional[Callable] = None,
     ):
         self._on_show = on_show
         self._on_quit = on_quit
         self._on_speak_clipboard = on_speak_clipboard
+        self._on_hotkey_toggle = on_hotkey_toggle
+        self._on_focus_toggle = on_focus_toggle
+        self._on_change_hotkey = on_change_hotkey
+        self._get_hotkey_enabled = get_hotkey_enabled
+        self._get_focus_enabled = get_focus_enabled
+        self._get_hotkey_text = get_hotkey_text
         self._icon: Optional[pystray.Icon] = None
         self._thread: Optional[threading.Thread] = None
         
@@ -43,6 +55,12 @@ class SystemTray:
     
     def _create_menu(self) -> pystray.Menu:
         """Create the system tray context menu."""
+        # Dynamic text for hotkey menu item
+        def get_hotkey_text(item):
+            if self._get_hotkey_text:
+                return f"Change Hotkey ({self._get_hotkey_text()})"
+            return "Change Hotkey"
+        
         return pystray.Menu(
             pystray.MenuItem(
                 "Show Desktop Voice",
@@ -52,6 +70,21 @@ class SystemTray:
             pystray.MenuItem(
                 "Speak Clipboard",
                 self._handle_speak_clipboard
+            ),
+            pystray.Menu.SEPARATOR,
+            pystray.MenuItem(
+                "Enable Global Hotkey",
+                self._handle_hotkey_toggle,
+                checked=lambda item: self._get_hotkey_enabled() if self._get_hotkey_enabled else False
+            ),
+            pystray.MenuItem(
+                get_hotkey_text,
+                self._handle_change_hotkey
+            ),
+            pystray.MenuItem(
+                "Focus Window on Hotkey",
+                self._handle_focus_toggle,
+                checked=lambda item: self._get_focus_enabled() if self._get_focus_enabled else False
             ),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem(
@@ -75,6 +108,21 @@ class SystemTray:
         """Handle speak clipboard menu item click."""
         if self._on_speak_clipboard:
             self._on_speak_clipboard()
+    
+    def _handle_hotkey_toggle(self, icon, item):
+        """Handle hotkey enable/disable toggle."""
+        if self._on_hotkey_toggle:
+            self._on_hotkey_toggle()
+    
+    def _handle_focus_toggle(self, icon, item):
+        """Handle focus window toggle."""
+        if self._on_focus_toggle:
+            self._on_focus_toggle()
+    
+    def _handle_change_hotkey(self, icon, item):
+        """Handle change hotkey menu item."""
+        if self._on_change_hotkey:
+            self._on_change_hotkey()
     
     def start(self) -> None:
         """Start the system tray icon in a background thread."""
