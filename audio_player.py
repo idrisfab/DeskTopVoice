@@ -23,7 +23,10 @@ class AudioPlayer:
         self._on_playback_end = on_playback_end
         self._monitor_thread: Optional[threading.Thread] = None
         self._stop_monitor = threading.Event()
-        self._position_offset: float = 0.0  # Track seek offset for accurate position
+        # Wall clock time tracking for accurate position after seeks
+        self._seek_position: float = 0.0  # Position we seeked to
+        self._seek_wall_time: float = 0.0  # Wall clock time when we seeked
+        self._paused_elapsed: float = 0.0  # Elapsed time when paused
         
     @property
     def state(self) -> PlaybackState:
@@ -43,7 +46,9 @@ class AudioPlayer:
         pygame.mixer.music.load(filepath)
         self._current_file = filepath
         self._state = PlaybackState.STOPPED
-        self._position_offset = 0.0
+        self._seek_position = 0.0
+        self._seek_wall_time = 0.0
+        self._paused_elapsed = 0.0
     
     def play(self, filepath: Optional[str] = None) -> None:
         """Play the loaded audio or load and play a new file."""
@@ -52,9 +57,12 @@ class AudioPlayer:
         
         if self._state == PlaybackState.PAUSED:
             pygame.mixer.music.unpause()
+            # Resume from where we paused - adjust wall time
+            self._seek_wall_time = time.time() - self._paused_elapsed
         else:
             pygame.mixer.music.play()
-            self._position_offset = 0.0  # Reset offset when starting fresh
+            self._seek_position = 0.0
+            self._seek_wall_time = time.time()
         
         self._state = PlaybackState.PLAYING
         self._start_monitor()
@@ -62,6 +70,8 @@ class AudioPlayer:
     def pause(self) -> None:
         """Pause playback."""
         if self._state == PlaybackState.PLAYING:
+            # Store elapsed time before pausing
+            self._paused_elapsed = time.time() - self._seek_wall_time
             pygame.mixer.music.pause()
             self._state = PlaybackState.PAUSED
     
@@ -69,6 +79,8 @@ class AudioPlayer:
         """Resume paused playback."""
         if self._state == PlaybackState.PAUSED:
             pygame.mixer.music.unpause()
+            # Restore wall time accounting for pause duration
+            self._seek_wall_time = time.time() - self._paused_elapsed
             self._state = PlaybackState.PLAYING
     
     def toggle_pause(self) -> None:
@@ -90,15 +102,18 @@ class AudioPlayer:
         """Rewind to the beginning and play."""
         if self._current_file:
             pygame.mixer.music.rewind()
-            self._position_offset = 0.0
+            self._seek_position = 0.0
+            self._seek_wall_time = time.time()
             if self._state != PlaybackState.PLAYING:
                 self.play()
     
     def get_position(self) -> float:
-        """Get current playback position in seconds."""
-        if self._state != PlaybackState.STOPPED:
-            # get_pos() returns ms since play() was called, add our offset
-            return self._position_offset + (pygame.mixer.music.get_pos() / 1000.0)
+        """Get current playback position in seconds using wall clock time."""
+        if self._state == PlaybackState.PLAYING:
+            elapsed = time.time() - self._seek_wall_time
+            return self._seek_position + elapsed
+        elif self._state == PlaybackState.PAUSED:
+            return self._seek_position + self._paused_elapsed
         return 0.0
     
     def set_position(self, seconds: float) -> None:
@@ -110,34 +125,37 @@ class AudioPlayer:
                 # Some formats don't support seeking, restart from beginning
                 pass
     
+    def _seek_to(self, position: float) -> None:
+        """Internal method to seek to a position in seconds."""
+        try:
+            # For MP3s, rewind first then seek to absolute position
+            pygame.mixer.music.rewind()
+            if position > 0:
+                pygame.mixer.music.set_pos(position)
+            # Update wall clock tracking
+            self._seek_position = position
+            self._seek_wall_time = time.time()
+            self._paused_elapsed = 0.0
+        except pygame.error:
+            # Fallback: rewind to beginning
+            pygame.mixer.music.rewind()
+            self._seek_position = 0.0
+            self._seek_wall_time = time.time()
+            self._paused_elapsed = 0.0
+    
     def skip_forward(self, seconds: float = 5.0) -> None:
         """Skip forward by specified seconds."""
         if self._current_file and self._state != PlaybackState.STOPPED:
             current_pos = self.get_position()
             new_pos = current_pos + seconds
-            try:
-                # For MP3, rewind first then seek to absolute position
-                pygame.mixer.music.rewind()
-                pygame.mixer.music.set_pos(new_pos)
-                self._position_offset = new_pos
-            except pygame.error:
-                pass  # Ignore if seeking fails
+            self._seek_to(new_pos)
     
     def skip_backward(self, seconds: float = 5.0) -> None:
         """Skip backward by specified seconds."""
         if self._current_file and self._state != PlaybackState.STOPPED:
             current_pos = self.get_position()
             new_pos = max(0, current_pos - seconds)
-            try:
-                # For MP3s, rewind first then seek to absolute position
-                pygame.mixer.music.rewind()
-                if new_pos > 0:
-                    pygame.mixer.music.set_pos(new_pos)
-                self._position_offset = new_pos
-            except pygame.error:
-                # Fallback: just rewind to beginning
-                pygame.mixer.music.rewind()
-                self._position_offset = 0.0
+            self._seek_to(new_pos)
     
     def set_volume(self, volume: float) -> None:
         """Set volume (0.0 to 1.0)."""

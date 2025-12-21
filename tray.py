@@ -16,22 +16,26 @@ class SystemTray:
         on_show: Optional[Callable] = None,
         on_quit: Optional[Callable] = None,
         on_speak_clipboard: Optional[Callable] = None,
+        on_play_pause: Optional[Callable] = None,
         on_hotkey_toggle: Optional[Callable] = None,
         on_focus_toggle: Optional[Callable] = None,
         on_change_hotkey: Optional[Callable] = None,
         get_hotkey_enabled: Optional[Callable] = None,
         get_focus_enabled: Optional[Callable] = None,
         get_hotkey_text: Optional[Callable] = None,
+        get_is_playing: Optional[Callable] = None,
     ):
         self._on_show = on_show
         self._on_quit = on_quit
         self._on_speak_clipboard = on_speak_clipboard
+        self._on_play_pause = on_play_pause
         self._on_hotkey_toggle = on_hotkey_toggle
         self._on_focus_toggle = on_focus_toggle
         self._on_change_hotkey = on_change_hotkey
         self._get_hotkey_enabled = get_hotkey_enabled
         self._get_focus_enabled = get_focus_enabled
         self._get_hotkey_text = get_hotkey_text
+        self._get_is_playing = get_is_playing
         self._icon: Optional[pystray.Icon] = None
         self._thread: Optional[threading.Thread] = None
         
@@ -61,11 +65,21 @@ class SystemTray:
                 return f"Change Hotkey ({self._get_hotkey_text()})"
             return "Change Hotkey"
         
+        # Dynamic text for Play/Pause
+        def get_play_pause_text(item):
+            if self._get_is_playing and self._get_is_playing():
+                return "Pause"
+            return "Play"
+        
         return pystray.Menu(
             pystray.MenuItem(
                 "Show Sileti",
                 self._handle_show,
                 default=True
+            ),
+            pystray.MenuItem(
+                get_play_pause_text,
+                self._handle_play_pause
             ),
             pystray.MenuItem(
                 "Speak Clipboard",
@@ -97,6 +111,11 @@ class SystemTray:
         """Handle show menu item click."""
         if self._on_show:
             self._on_show()
+    
+    def _handle_play_pause(self, icon, item):
+        """Handle play/pause menu item click."""
+        if self._on_play_pause:
+            self._on_play_pause()
     
     def _handle_quit(self, icon, item):
         """Handle quit menu item click."""
@@ -154,3 +173,8 @@ class SystemTray:
         """Show a notification from the tray."""
         if self._icon:
             self._icon.notify(message, title)
+    
+    def update_menu(self) -> None:
+        """Force menu to refresh (updates dynamic text like Play/Pause)."""
+        if self._icon:
+            self._icon.update_menu()

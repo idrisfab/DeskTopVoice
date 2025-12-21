@@ -131,10 +131,7 @@ class SiletiApp(ctk.CTk):
     def _create_ui(self) -> None:
         """Create the premium Sileti UI."""
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(1, weight=1)
-        
-        # Header
-        self._create_header()
+        self.grid_rowconfigure(0, weight=1)
         
         # Hero card (center)
         self._create_hero_card()
@@ -142,44 +139,11 @@ class SiletiApp(ctk.CTk):
         # Floating control pill (bottom)
         self._create_control_pill()
     
-    def _create_header(self) -> None:
-        """Minimalist header with logo."""
-        header = ctk.CTkFrame(self, fg_color="transparent", height=60)
-        header.grid(row=0, column=0, sticky="ew", padx=30, pady=(25, 0))
-        header.grid_columnconfigure(1, weight=1)
-        
-        # Logo text
-        logo = ctk.CTkLabel(
-            header,
-            text="Sileti",
-            font=ctk.CTkFont(family="Segoe UI", size=28, weight="bold"),
-            text_color=COLORS["text_primary"]
-        )
-        logo.grid(row=0, column=0, sticky="w")
-        
-        # Subtle tagline
-        tagline = ctk.CTkLabel(
-            header,
-            text="voice synthesis",
-            font=ctk.CTkFont(family="Segoe UI", size=11),
-            text_color=COLORS["text_muted"]
-        )
-        tagline.grid(row=0, column=0, sticky="sw", padx=(85, 0), pady=(0, 3))
-        
-        # Hotkey indicator (right side)
-        self._hotkey_indicator = ctk.CTkLabel(
-            header,
-            text=f"⌨ {self._settings.hotkey.upper()}",
-            font=ctk.CTkFont(size=11),
-            text_color=COLORS["text_muted"]
-        )
-        self._hotkey_indicator.grid(row=0, column=1, sticky="e")
-    
     def _create_hero_card(self) -> None:
         """Create the glassmorphism hero card."""
         # Container for the card
         card_container = ctk.CTkFrame(self, fg_color="transparent")
-        card_container.grid(row=1, column=0, sticky="nsew", padx=30, pady=20)
+        card_container.grid(row=0, column=0, sticky="nsew", padx=16, pady=(12, 8))
         card_container.grid_columnconfigure(0, weight=1)
         card_container.grid_rowconfigure(0, weight=1)
         
@@ -195,32 +159,41 @@ class SiletiApp(ctk.CTk):
         self._hero_card.grid_columnconfigure(0, weight=1)
         self._hero_card.grid_rowconfigure(1, weight=1)
         
-        # Status area (top of card)
+        # Status area (top of card) - compact single row
         status_frame = ctk.CTkFrame(self._hero_card, fg_color="transparent")
-        status_frame.grid(row=0, column=0, sticky="ew", padx=30, pady=(30, 15))
-        status_frame.grid_columnconfigure(0, weight=1)
+        status_frame.grid(row=0, column=0, sticky="ew", padx=16, pady=(12, 6))
+        status_frame.grid_columnconfigure(1, weight=1)
         
-        # Main status text
+        # Main status text (smaller, sleeker)
         self._status_label = ctk.CTkLabel(
             status_frame,
-            text="Clipboard Ready",
-            font=ctk.CTkFont(family="Segoe UI", size=32, weight="bold"),
+            text="Sileti Ready",
+            font=ctk.CTkFont(family="Segoe UI", size=18, weight="bold"),
             text_color=COLORS["text_primary"]
         )
         self._status_label.grid(row=0, column=0, sticky="w")
         
-        # Subtitle
+        # Subtitle (inline)
         self._subtitle_label = ctk.CTkLabel(
             status_frame,
-            text="Copy text and press play or use hotkey",
-            font=ctk.CTkFont(size=13),
-            text_color=COLORS["text_secondary"]
+            text="Paste text or use hotkey",
+            font=ctk.CTkFont(size=12),
+            text_color=COLORS["text_muted"]
         )
-        self._subtitle_label.grid(row=1, column=0, sticky="w", pady=(5, 0))
+        self._subtitle_label.grid(row=0, column=1, sticky="w", padx=(10, 0))
+        
+        # Hotkey indicator (right side of status bar)
+        self._hotkey_indicator = ctk.CTkLabel(
+            status_frame,
+            text=f"⌨ {self._settings.hotkey.upper()}",
+            font=ctk.CTkFont(size=11),
+            text_color=COLORS["text_muted"]
+        )
+        self._hotkey_indicator.grid(row=0, column=2, sticky="e")
         
         # Text input area
         input_frame = ctk.CTkFrame(self._hero_card, fg_color="transparent")
-        input_frame.grid(row=1, column=0, sticky="nsew", padx=25, pady=(0, 20))
+        input_frame.grid(row=1, column=0, sticky="nsew", padx=16, pady=(0, 10))
         input_frame.grid_columnconfigure(0, weight=1)
         input_frame.grid_rowconfigure(0, weight=1)
         
@@ -247,15 +220,15 @@ class SiletiApp(ctk.CTk):
             font=ctk.CTkFont(size=11),
             text_color=COLORS["text_muted"]
         )
-        self._char_count.grid(row=1, column=0, sticky="e", pady=(8, 0))
+        self._char_count.grid(row=1, column=0, sticky="e", pady=(4, 0))
         
         # Wave decoration (visual indicator)
         self._create_wave_indicator(self._hero_card)
     
     def _create_wave_indicator(self, parent) -> None:
         """Create subtle wave/sound indicator."""
-        wave_frame = ctk.CTkFrame(parent, fg_color="transparent", height=30)
-        wave_frame.grid(row=2, column=0, sticky="ew", padx=30, pady=(0, 20))
+        wave_frame = ctk.CTkFrame(parent, fg_color="transparent", height=24)
+        wave_frame.grid(row=2, column=0, sticky="ew", padx=20, pady=(0, 12))
         wave_frame.grid_columnconfigure(0, weight=1)
         
         # Sound wave bars container
@@ -279,24 +252,24 @@ class SiletiApp(ctk.CTk):
         """Create the floating control pill at bottom."""
         # Pill container
         pill_container = ctk.CTkFrame(self, fg_color="transparent")
-        pill_container.grid(row=2, column=0, sticky="ew", padx=40, pady=(0, 30))
+        pill_container.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 14))
         pill_container.grid_columnconfigure(0, weight=1)
         
         # The pill itself
         self._control_pill = ctk.CTkFrame(
             pill_container,
             fg_color=COLORS["bg_card"],
-            corner_radius=30,
+            corner_radius=25,
             border_width=1,
             border_color=COLORS["border_subtle"],
-            height=70
+            height=60
         )
         self._control_pill.grid(row=0, column=0, sticky="ew")
         self._control_pill.grid_columnconfigure(1, weight=1)
         
         # Left side: Speed toggle
         speed_frame = ctk.CTkFrame(self._control_pill, fg_color="transparent")
-        speed_frame.grid(row=0, column=0, padx=(20, 10), pady=15)
+        speed_frame.grid(row=0, column=0, padx=(14, 8), pady=10)
         
         self._speed_var = ctk.StringVar(value="1.0x")
         self._speed_btn = ctk.CTkButton(
@@ -315,7 +288,7 @@ class SiletiApp(ctk.CTk):
         
         # Center: Play controls
         center_frame = ctk.CTkFrame(self._control_pill, fg_color="transparent")
-        center_frame.grid(row=0, column=1, pady=10)
+        center_frame.grid(row=0, column=1, pady=6)
         
         # Skip back
         self._skip_back_btn = ctk.CTkButton(
@@ -367,7 +340,7 @@ class SiletiApp(ctk.CTk):
         
         # Right side: Voice dropdown
         voice_frame = ctk.CTkFrame(self._control_pill, fg_color="transparent")
-        voice_frame.grid(row=0, column=2, padx=(10, 20), pady=15)
+        voice_frame.grid(row=0, column=2, padx=(8, 14), pady=8)
         
         self._voice_var = ctk.StringVar(value="Aria")
         self._voice_dropdown = ctk.CTkComboBox(
@@ -402,7 +375,7 @@ class SiletiApp(ctk.CTk):
             command=self._on_volume_change
         )
         self._volume_slider.set(0.8)
-        self._volume_slider.grid(row=1, column=0, pady=(8, 0))
+        self._volume_slider.grid(row=1, column=0, pady=(4, 0))
         
         # Progress indicator (hidden by default)
         self._progress = ctk.CTkProgressBar(
@@ -486,20 +459,21 @@ class SiletiApp(ctk.CTk):
             on_show=self._show_window,
             on_quit=self._on_quit,
             on_speak_clipboard=lambda: self.after(0, self._speak_clipboard),
+            on_play_pause=lambda: self.after(0, self._on_play),
             on_hotkey_toggle=lambda: self.after(0, self._toggle_hotkey_from_tray),
             on_focus_toggle=lambda: self.after(0, self._toggle_focus_from_tray),
             on_change_hotkey=lambda: self.after(0, self._on_change_hotkey),
             get_hotkey_enabled=lambda: self._settings.hotkey_enabled,
             get_focus_enabled=lambda: self._settings.focus_on_hotkey,
             get_hotkey_text=lambda: self._settings.hotkey.upper(),
+            get_is_playing=lambda: self._audio_player.is_playing if self._audio_player else False,
         )
         self._system_tray.start()
     
     def _on_minimize_to_tray(self) -> None:
         self.withdraw()
         self._minimized_to_tray = True
-        if self._system_tray:
-            self._system_tray.notify(APP_NAME, "Minimized to tray. Use hotkey or tray icon.")
+        self._show_toast("Minimized to tray", duration=2000)
     
     def _show_window(self) -> None:
         self.after(0, self._restore_window)
@@ -736,7 +710,7 @@ class SiletiApp(ctk.CTk):
         self.after(0, self._on_backends_ready)
     
     def _on_backends_ready(self) -> None:
-        self._update_status("Clipboard Ready", "Copy text and press play or use hotkey")
+        self._update_status("Sileti Ready", "Paste text or use hotkey")
         self._play_btn.configure(state="normal")
         if self._audio_player:
             self._audio_player.set_volume(self._settings.volume)
@@ -753,10 +727,13 @@ class SiletiApp(ctk.CTk):
             else:
                 self._play_btn.configure(text="▶")
                 self._is_playing = False
-                self._update_status("Ready", "")
+                self._update_status("Sileti Ready", "")
                 self._animate_wave(False)
                 if self._minimized_to_tray:
                     self._show_toast("✓ Complete", duration=2000)
+        # Refresh tray menu to update Play/Pause text
+        if self._system_tray:
+            self._system_tray.update_menu()
     
     # --- Playback ---
     
@@ -778,6 +755,8 @@ class SiletiApp(ctk.CTk):
         text = self._text_input.get("1.0", "end-1c").strip()
         if not text or text == "Paste or type your text here...":
             self._update_status("No Text", "Enter or paste text first")
+            if self._minimized_to_tray:
+                self._show_toast("⚠ No text to play", duration=2000)
             return
         
         try:
@@ -786,6 +765,10 @@ class SiletiApp(ctk.CTk):
                 self._play_btn.configure(text="▶")
                 self._update_status("Paused", "")
                 self._animate_wave(False)
+                if self._system_tray:
+                    self._system_tray.update_menu()
+                if self._minimized_to_tray:
+                    self._show_toast("⏸ Paused", duration=2000)
                 return
             
             if self._audio_player and self._audio_player.is_paused and not self._needs_regeneration():
@@ -793,6 +776,10 @@ class SiletiApp(ctk.CTk):
                 self._play_btn.configure(text="⏸")
                 self._update_status("Playing", "")
                 self._animate_wave(True)
+                if self._system_tray:
+                    self._system_tray.update_menu()
+                if self._minimized_to_tray:
+                    self._show_toast("▶ Resumed", duration=2000)
                 return
             
             if not self._needs_regeneration() and self._current_audio_file:
@@ -800,6 +787,10 @@ class SiletiApp(ctk.CTk):
                 self._play_btn.configure(text="⏸")
                 self._update_status("Playing", "")
                 self._animate_wave(True)
+                if self._system_tray:
+                    self._system_tray.update_menu()
+                if self._minimized_to_tray:
+                    self._show_toast("▶ Playing...", duration=2000)
                 return
             
             self._start_generation()
@@ -810,6 +801,8 @@ class SiletiApp(ctk.CTk):
         self._is_generating = True
         self._play_btn.configure(state="disabled", text="...")
         self._update_status("Generating", "Creating audio...")
+        if self._minimized_to_tray:
+            self._show_toast("⏳ Generating audio...", duration=2000)
         
         # Show progress
         self._progress.grid(row=1, column=0, pady=(10, 0))
@@ -865,6 +858,8 @@ class SiletiApp(ctk.CTk):
             self._play_btn.configure(text="⏸")
             self._update_status("Playing", "")
             self._animate_wave(True)
+            if self._system_tray:
+                self._system_tray.update_menu()
             
             if self._minimized_to_tray or not self._settings.focus_on_hotkey:
                 self._show_toast("▶ Playing...", duration=2000)

@@ -41,7 +41,7 @@ Sileti works for you, even when hidden. Listen to long articles or documents whi
 **Additional Features:**
 *   **Smart Playback Controls:** Play, pause, and skip forward/back by 5 seconds.
 *   **Variable Speed:** Adjust playback speed from 0.5x to 2.0x to suit your listening preference.
-*   **System Tray Integration:** Runs quietly in the background; minimize to tray to keep your taskbar clean.
+*   **System Tray Integration:** Runs quietly in the background; minimize to tray to keep your taskbar clean. Right-click the tray icon to Play/Pause, Speak Clipboard, or toggle settings.
 *   **Privacy Focused:** No accounts required. All clipboard processing happens locally in memory before being sent to the TTS service.
 
 Elegance meets functionality. Download Sileti today.
