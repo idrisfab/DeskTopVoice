@@ -10,6 +10,7 @@ import tempfile
 import hashlib
 import uuid
 import math
+import time
 from typing import Optional
 import asyncio
 import edge_tts
@@ -50,18 +51,18 @@ def get_asset_path(filename: str) -> str:
     return os.path.join(base_path, 'assets', filename)
 
 
-# Available voices
+# Available voices (verified working with edge-tts)
 VOICE_OPTIONS = {
-    "Aria": "en-US-AriaNeural",
-    "Guy": "en-US-GuyNeural",
-    "Jenny": "en-US-JennyNeural",
-    "Davis": "en-US-DavisNeural",
-    "Sara": "en-US-SaraNeural",
-    "Tony": "en-US-TonyNeural",
-    "Nancy": "en-US-NancyNeural",
-    "Ryan": "en-GB-RyanNeural",
-    "Sonia": "en-GB-SoniaNeural",
-    "Natasha": "en-AU-NatashaNeural",
+    "Aria": "en-US-AriaNeural",          # US Female - conversational
+    "Guy": "en-US-GuyNeural",            # US Male - newscast
+    "Jenny": "en-US-JennyNeural",        # US Female - assistant
+    "Christopher": "en-US-ChristopherNeural",  # US Male - reliable
+    "Eric": "en-US-EricNeural",          # US Male - natural
+    "Michelle": "en-US-MichelleNeural",  # US Female - friendly
+    "Roger": "en-US-RogerNeural",        # US Male - senior
+    "Steffan": "en-US-SteffanNeural",    # US Male - casual
+    "Ryan": "en-GB-RyanNeural",          # UK Male
+    "Sonia": "en-GB-SoniaNeural",        # UK Female
 }
 
 # Playback speed options
@@ -115,7 +116,11 @@ class SiletiApp(ctk.CTk):
         # Apply saved settings
         self._apply_saved_settings()
         
-        # Initialize backends
+        # Initialize pygame mixer on main thread (required for Windows)
+        import pygame
+        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+        
+        # Initialize other backends in background
         self._init_thread = threading.Thread(target=self._initialize_backends, daemon=True)
         self._init_thread.start()
         
@@ -706,7 +711,8 @@ class SiletiApp(ctk.CTk):
     
     def _initialize_backends(self) -> None:
         self._tts_manager = TTSManager()
-        self._audio_player = AudioPlayer(on_playback_end=self._on_playback_end)
+        # AudioPlayer uses already-initialized pygame mixer
+        self._audio_player = AudioPlayer(on_playback_end=self._on_playback_end, skip_mixer_init=True)
         self.after(0, self._on_backends_ready)
     
     def _on_backends_ready(self) -> None:
@@ -824,26 +830,49 @@ class SiletiApp(ctk.CTk):
         thread.start()
     
     def _generate_speech(self, text: str, voice: str, speed: str) -> None:
-        try:
-            temp_dir = tempfile.gettempdir()
-            output_file = os.path.join(temp_dir, f"sileti_{uuid.uuid4().hex}.mp3")
-            
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
+        print(f"[DEBUG] _generate_speech called: voice={voice}, speed={speed}, text_len={len(text)}")
+        max_retries = 3
+        retry_delay = 1.0
+        
+        for attempt in range(max_retries):
             try:
-                communicate = edge_tts.Communicate(text, voice, rate=speed)
-                loop.run_until_complete(communicate.save(output_file))
-            finally:
-                loop.close()
-            
-            self._current_audio_file = output_file
-            self._last_generated_hash = self._pending_hash
-            self.after(0, lambda: self._on_speech_ready(output_file))
-            
-        except Exception as e:
-            self.after(0, lambda msg=str(e): self._on_speech_error(msg))
+                temp_dir = tempfile.gettempdir()
+                output_file = os.path.join(temp_dir, f"sileti_{uuid.uuid4().hex}.mp3")
+                print(f"[DEBUG] Attempt {attempt+1}: generating to {output_file}")
+                
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    communicate = edge_tts.Communicate(text, voice, rate=speed)
+                    loop.run_until_complete(communicate.save(output_file))
+                finally:
+                    loop.close()
+                
+                # Verify file was created and has content
+                if os.path.exists(output_file) and os.path.getsize(output_file) > 0:
+                    print(f"[DEBUG] Audio generated successfully: {os.path.getsize(output_file)} bytes")
+                    self._current_audio_file = output_file
+                    self._last_generated_hash = self._pending_hash
+                    # Fix lambda closure issue
+                    file_to_play = output_file
+                    self.after(0, lambda f=file_to_play: self._on_speech_ready(f))
+                    return
+                else:
+                    raise Exception("No audio data received")
+                
+            except Exception as e:
+                print(f"[DEBUG] Attempt {attempt+1} failed: {e}")
+                if attempt < max_retries - 1:
+                    time.sleep(retry_delay)
+                    retry_delay *= 2  # Exponential backoff
+                else:
+                    error_msg = str(e)
+                    if "No audio" in error_msg or "verify" in error_msg.lower():
+                        error_msg = "Network error. Please check connection and try again."
+                    self.after(0, lambda msg=error_msg: self._on_speech_error(msg))
     
     def _on_speech_ready(self, filepath: str) -> None:
+        print(f"[DEBUG] _on_speech_ready called with: {filepath}")
         self._is_generating = False
         self._progress.stop()
         self._progress.grid_remove()
@@ -852,9 +881,14 @@ class SiletiApp(ctk.CTk):
         self._skip_back_btn.configure(state="normal")
         self._skip_fwd_btn.configure(state="normal")
         
+        print(f"[DEBUG] audio_player exists: {self._audio_player is not None}")
         if self._audio_player:
-            self._audio_player.set_volume(self._volume_slider.get())
+            vol = self._volume_slider.get()
+            print(f"[DEBUG] Setting volume to: {vol}")
+            self._audio_player.set_volume(vol)
+            print(f"[DEBUG] Calling play with filepath: {filepath}")
             self._audio_player.play(filepath)
+            print(f"[DEBUG] Play called successfully")
             self._play_btn.configure(text="⏸")
             self._update_status("Playing", "")
             self._animate_wave(True)
@@ -863,6 +897,8 @@ class SiletiApp(ctk.CTk):
             
             if self._minimized_to_tray or not self._settings.focus_on_hotkey:
                 self._show_toast("▶ Playing...", duration=2000)
+        else:
+            print("[DEBUG] ERROR: audio_player is None!")
     
     def _on_speech_error(self, error: str) -> None:
         self._is_generating = False

@@ -16,8 +16,9 @@ class PlaybackState(Enum):
 
 
 class AudioPlayer:
-    def __init__(self, on_playback_end: Optional[Callable] = None):
-        pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
+    def __init__(self, on_playback_end: Optional[Callable] = None, skip_mixer_init: bool = False):
+        if not skip_mixer_init:
+            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=512)
         self._current_file: Optional[str] = None
         self._state = PlaybackState.STOPPED
         self._on_playback_end = on_playback_end
@@ -42,8 +43,14 @@ class AudioPlayer:
     
     def load(self, filepath: str) -> None:
         """Load an audio file for playback."""
+        print(f"[DEBUG AudioPlayer] load() called with: {filepath}")
         self.stop()
-        pygame.mixer.music.load(filepath)
+        try:
+            pygame.mixer.music.load(filepath)
+            print(f"[DEBUG AudioPlayer] File loaded successfully")
+        except Exception as e:
+            print(f"[DEBUG AudioPlayer] Load error: {e}")
+            raise
         self._current_file = filepath
         self._state = PlaybackState.STOPPED
         self._seek_position = 0.0
@@ -52,19 +59,27 @@ class AudioPlayer:
     
     def play(self, filepath: Optional[str] = None) -> None:
         """Play the loaded audio or load and play a new file."""
+        print(f"[DEBUG AudioPlayer] play() called, filepath={filepath}")
         if filepath:
             self.load(filepath)
         
         if self._state == PlaybackState.PAUSED:
+            print(f"[DEBUG AudioPlayer] Unpausing...")
             pygame.mixer.music.unpause()
-            # Resume from where we paused - adjust wall time
             self._seek_wall_time = time.time() - self._paused_elapsed
         else:
-            pygame.mixer.music.play()
+            print(f"[DEBUG AudioPlayer] Starting playback...")
+            try:
+                pygame.mixer.music.play()
+                print(f"[DEBUG AudioPlayer] pygame.mixer.music.play() called")
+            except Exception as e:
+                print(f"[DEBUG AudioPlayer] Play error: {e}")
+                raise
             self._seek_position = 0.0
             self._seek_wall_time = time.time()
         
         self._state = PlaybackState.PLAYING
+        print(f"[DEBUG AudioPlayer] State set to PLAYING, starting monitor")
         self._start_monitor()
     
     def pause(self) -> None:
