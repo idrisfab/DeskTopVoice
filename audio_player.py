@@ -43,14 +43,8 @@ class AudioPlayer:
     
     def load(self, filepath: str) -> None:
         """Load an audio file for playback."""
-        print(f"[DEBUG AudioPlayer] load() called with: {filepath}")
         self.stop()
-        try:
-            pygame.mixer.music.load(filepath)
-            print(f"[DEBUG AudioPlayer] File loaded successfully")
-        except Exception as e:
-            print(f"[DEBUG AudioPlayer] Load error: {e}")
-            raise
+        pygame.mixer.music.load(filepath)
         self._current_file = filepath
         self._state = PlaybackState.STOPPED
         self._seek_position = 0.0
@@ -59,27 +53,18 @@ class AudioPlayer:
     
     def play(self, filepath: Optional[str] = None) -> None:
         """Play the loaded audio or load and play a new file."""
-        print(f"[DEBUG AudioPlayer] play() called, filepath={filepath}")
         if filepath:
             self.load(filepath)
         
         if self._state == PlaybackState.PAUSED:
-            print(f"[DEBUG AudioPlayer] Unpausing...")
             pygame.mixer.music.unpause()
             self._seek_wall_time = time.time() - self._paused_elapsed
         else:
-            print(f"[DEBUG AudioPlayer] Starting playback...")
-            try:
-                pygame.mixer.music.play()
-                print(f"[DEBUG AudioPlayer] pygame.mixer.music.play() called")
-            except Exception as e:
-                print(f"[DEBUG AudioPlayer] Play error: {e}")
-                raise
+            pygame.mixer.music.play()
             self._seek_position = 0.0
             self._seek_wall_time = time.time()
         
         self._state = PlaybackState.PLAYING
-        print(f"[DEBUG AudioPlayer] State set to PLAYING, starting monitor")
         self._start_monitor()
     
     def pause(self) -> None:

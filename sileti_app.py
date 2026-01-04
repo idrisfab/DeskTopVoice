@@ -830,7 +830,6 @@ class SiletiApp(ctk.CTk):
         thread.start()
     
     def _generate_speech(self, text: str, voice: str, speed: str) -> None:
-        print(f"[DEBUG] _generate_speech called: voice={voice}, speed={speed}, text_len={len(text)}")
         max_retries = 3
         retry_delay = 1.0
         
@@ -838,7 +837,6 @@ class SiletiApp(ctk.CTk):
             try:
                 temp_dir = tempfile.gettempdir()
                 output_file = os.path.join(temp_dir, f"sileti_{uuid.uuid4().hex}.mp3")
-                print(f"[DEBUG] Attempt {attempt+1}: generating to {output_file}")
                 
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
@@ -850,10 +848,8 @@ class SiletiApp(ctk.CTk):
                 
                 # Verify file was created and has content
                 if os.path.exists(output_file) and os.path.getsize(output_file) > 0:
-                    print(f"[DEBUG] Audio generated successfully: {os.path.getsize(output_file)} bytes")
                     self._current_audio_file = output_file
                     self._last_generated_hash = self._pending_hash
-                    # Fix lambda closure issue
                     file_to_play = output_file
                     self.after(0, lambda f=file_to_play: self._on_speech_ready(f))
                     return
@@ -861,7 +857,6 @@ class SiletiApp(ctk.CTk):
                     raise Exception("No audio data received")
                 
             except Exception as e:
-                print(f"[DEBUG] Attempt {attempt+1} failed: {e}")
                 if attempt < max_retries - 1:
                     time.sleep(retry_delay)
                     retry_delay *= 2  # Exponential backoff
@@ -872,7 +867,6 @@ class SiletiApp(ctk.CTk):
                     self.after(0, lambda msg=error_msg: self._on_speech_error(msg))
     
     def _on_speech_ready(self, filepath: str) -> None:
-        print(f"[DEBUG] _on_speech_ready called with: {filepath}")
         self._is_generating = False
         self._progress.stop()
         self._progress.grid_remove()
@@ -881,14 +875,9 @@ class SiletiApp(ctk.CTk):
         self._skip_back_btn.configure(state="normal")
         self._skip_fwd_btn.configure(state="normal")
         
-        print(f"[DEBUG] audio_player exists: {self._audio_player is not None}")
         if self._audio_player:
-            vol = self._volume_slider.get()
-            print(f"[DEBUG] Setting volume to: {vol}")
-            self._audio_player.set_volume(vol)
-            print(f"[DEBUG] Calling play with filepath: {filepath}")
+            self._audio_player.set_volume(self._volume_slider.get())
             self._audio_player.play(filepath)
-            print(f"[DEBUG] Play called successfully")
             self._play_btn.configure(text="⏸")
             self._update_status("Playing", "")
             self._animate_wave(True)
@@ -897,8 +886,6 @@ class SiletiApp(ctk.CTk):
             
             if self._minimized_to_tray or not self._settings.focus_on_hotkey:
                 self._show_toast("▶ Playing...", duration=2000)
-        else:
-            print("[DEBUG] ERROR: audio_player is None!")
     
     def _on_speech_error(self, error: str) -> None:
         self._is_generating = False
