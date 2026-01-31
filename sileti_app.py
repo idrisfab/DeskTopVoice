@@ -11,6 +11,7 @@ import hashlib
 import uuid
 import math
 import time
+from collections import deque
 from typing import Optional, List, Dict
 import asyncio
 import edge_tts
@@ -154,6 +155,10 @@ class SiletiApp(ctk.CTk):
         self._current_word_timings: List[Dict] = []
         self._word_highlighter: Optional[WordHighlighter] = None
         self._last_highlighted_range: Optional[tuple] = None
+
+        self._generation_started_at: Optional[float] = None
+        self._generation_feedback_id: Optional[str] = None
+        self._generation_durations = deque(maxlen=10)
         
         # Build UI
         self._create_ui()
@@ -273,14 +278,14 @@ class SiletiApp(ctk.CTk):
         self._text_input.bind("<FocusIn>", self._on_text_focus)
         self._text_input.bind("<KeyRelease>", self._update_char_count)
         
-        # Configure active word highlighting tag
-        self._text_input.tag_config(
-            "active_word",
-            background="#BF5AF2",
-            foreground="white",
-            relief="raised",
-            borderwidth=1
-        )
+        # Configure selection colors for word highlighting (alternative to tags)
+        # CTkTextbox doesn't support visible tag styling, so we use selection instead
+        if hasattr(self._text_input, '_textbox'):
+            self._text_input._textbox.configure(
+                selectbackground="#BF5AF2",  # Purple highlight
+                selectforeground="#FFFFFF",   # White text
+                inactiveselectbackground="#BF5AF2"  # Keep highlight when not focused
+            )
         
         # Bottom row: character count + Speak button
         bottom_row = ctk.CTkFrame(input_frame, fg_color="transparent")
@@ -516,8 +521,53 @@ class SiletiApp(ctk.CTk):
         """Update the hero card status display."""
         self._status_label.configure(text=main_text)
         self._status_text = main_text  # Store for compact view
-        if subtitle:
-            self._subtitle_label.configure(text=subtitle)
+        self._subtitle_label.configure(text=subtitle)
+
+    def _estimate_generation_seconds(self, char_count: int) -> float:
+        if not self._generation_durations:
+            return min(30.0, 0.8 + (char_count * 0.015))
+        avg = sum(self._generation_durations) / len(self._generation_durations)
+        per_char = max(0.003, avg / max(1, char_count))
+        return min(60.0, 0.6 + (char_count * per_char))
+
+    def _start_generation_feedback(self, char_count: int) -> None:
+        if self._generation_feedback_id:
+            try:
+                self.after_cancel(self._generation_feedback_id)
+            except Exception:
+                pass
+            self._generation_feedback_id = None
+
+        self._generation_started_at = time.time()
+        expected = self._estimate_generation_seconds(char_count)
+
+        def tick() -> None:
+            if not self._is_generating or not self._generation_started_at:
+                return
+
+            elapsed = time.time() - self._generation_started_at
+            remaining = max(0.0, expected - elapsed)
+            if elapsed < expected:
+                self._subtitle_label.configure(text=f"Generating audio… {elapsed:.1f}s (ETA {remaining:.1f}s)")
+            else:
+                self._subtitle_label.configure(text=f"Generating audio… {elapsed:.1f}s")
+
+            self._generation_feedback_id = self.after(200, tick)
+
+        tick()
+
+    def _stop_generation_feedback(self) -> None:
+        if self._generation_feedback_id:
+            try:
+                self.after_cancel(self._generation_feedback_id)
+            except Exception:
+                pass
+            self._generation_feedback_id = None
+
+        if self._generation_started_at:
+            duration = time.time() - self._generation_started_at
+            self._generation_durations.append(duration)
+        self._generation_started_at = None
     
     def _animate_wave(self, playing: bool = False) -> None:
         """Start or stop wave animation based on playback state."""
@@ -1021,6 +1071,10 @@ class SiletiApp(ctk.CTk):
                 return
             
             clipboard_text = clipboard_text.strip()
+
+            current_text = self._text_input.get("1.0", "end-1c").strip()
+            if current_text == "Paste or type your text here...":
+                current_text = ""
             
             if self._audio_player and self._audio_player.is_playing:
                 self._audio_player.stop()
@@ -1037,7 +1091,9 @@ class SiletiApp(ctk.CTk):
             else:
                 self._show_toast("🎙 Reading clipboard...")
             
-            self._last_generated_hash = None
+            # Only force regeneration if clipboard text is new compared to current text.
+            if clipboard_text != current_text:
+                self._last_generated_hash = None
             self._on_play()
             
         except Exception as e:
@@ -1516,6 +1572,7 @@ class SiletiApp(ctk.CTk):
         self._speak_btn.configure(state="disabled", text="⏳ Generating...")
         
         text = self._text_input.get("1.0", "end-1c").strip()
+        self._start_generation_feedback(len(text))
         speed = SPEED_OPTIONS.get(self._speed_var.get(), "+0%")
         
         # Determine voice - auto-detect or manual selection
@@ -1573,13 +1630,12 @@ class SiletiApp(ctk.CTk):
                             if chunk["type"] == "audio":
                                 audio_file.write(chunk["data"])
                             elif chunk["type"] == "WordBoundary":
-                                # Extract word timing metadata
+                                # edge-tts WordBoundary provides offset/duration/text, but NOT character offsets.
+                                # We'll map text -> char_start/char_len after generation.
                                 word_timings.append({
                                     "offset_ms": chunk.get("offset", 0) / 10000,  # Convert to ms
                                     "duration_ms": chunk.get("duration", 0) / 10000,
-                                    "text": chunk.get("text", ""),
-                                    "char_start": chunk.get("text_offset", 0),
-                                    "char_len": chunk.get("word_length", 0)
+                                    "text": chunk.get("text", "")
                                 })
                 
                 loop = asyncio.new_event_loop()
@@ -1591,6 +1647,31 @@ class SiletiApp(ctk.CTk):
                 
                 # Verify file was created and has content
                 if os.path.exists(output_file) and os.path.getsize(output_file) > 0:
+                    # Map WordBoundary text back to character ranges within the original input text.
+                    mapped_word_timings: List[Dict] = []
+                    search_pos = 0
+                    for w in word_timings:
+                        token = (w.get("text") or "").strip()
+                        if not token:
+                            continue
+
+                        idx = text.find(token, search_pos)
+                        if idx < 0:
+                            # Fallback: case-insensitive search
+                            idx = text.lower().find(token.lower(), search_pos)
+                        if idx < 0:
+                            # If we cannot map, skip this boundary (prevents selecting 0-length ranges)
+                            continue
+
+                        mapped_word_timings.append({
+                            "offset_ms": w.get("offset_ms", 0),
+                            "duration_ms": w.get("duration_ms", 0),
+                            "text": w.get("text", ""),
+                            "char_start": idx,
+                            "char_len": len(token)
+                        })
+                        search_pos = idx + len(token)
+
                     old_file = self._current_audio_file
                     if old_file and old_file != output_file and os.path.exists(old_file):
                         if not (self._audio_player and (self._audio_player.is_playing or self._audio_player.is_paused)):
@@ -1599,11 +1680,7 @@ class SiletiApp(ctk.CTk):
                             except Exception:
                                 pass
                     self._current_audio_file = output_file
-                    self._current_word_timings = word_timings  # Store timings
-                    print(f"[TTS] Captured {len(word_timings)} word timings")
-                    if word_timings:
-                        print(f"[TTS] First word: {word_timings[0]}")
-                        print(f"[TTS] Last word: {word_timings[-1]}")
+                    self._current_word_timings = mapped_word_timings  # Store mapped timings
                     self._last_generated_hash = self._pending_hash
                     file_to_play = output_file
                     self.after(0, lambda f=file_to_play: self._on_speech_ready(f))
@@ -1623,6 +1700,7 @@ class SiletiApp(ctk.CTk):
     
     def _on_speech_ready(self, filepath: str) -> None:
         self._is_generating = False
+        self._stop_generation_feedback()
         self._progress.stop()
         self._progress.grid_remove()
         
@@ -1657,6 +1735,7 @@ class SiletiApp(ctk.CTk):
     
     def _on_speech_error(self, error: str) -> None:
         self._is_generating = False
+        self._stop_generation_feedback()
         self._progress.stop()
         self._progress.grid_remove()
         self._play_btn.configure(state="normal", text="▶")
@@ -1680,23 +1759,22 @@ class SiletiApp(ctk.CTk):
     def _apply_highlight(self, word_data: Dict) -> None:
         """Apply highlight in main window + update RSVP in compact view."""
         if not self._settings.synchronized_highlighting_enabled:
-            print("[Highlighting] Skipped - feature disabled")
             return
         
-        # Main window: text widget tag
+        # Main window: use selection for highlighting (tags don't work with CTkTextbox)
         if not self._settings.compact_view_enabled:
             try:
                 start_idx = f"1.0 + {word_data['char_start']}c"
                 end_idx = f"1.0 + {word_data['char_start'] + word_data['char_len']}c"
                 
-                print(f"[Highlighting] Main window: '{word_data['text']}' at {start_idx}-{end_idx}")
+                # Access internal tkinter Text widget
+                text_widget = self._text_input._textbox if hasattr(self._text_input, '_textbox') else self._text_input
                 
-                # Remove previous highlight (incremental update)
-                if self._last_highlighted_range:
-                    self._text_input.tag_remove("active_word", *self._last_highlighted_range)
+                # Clear previous selection
+                text_widget.tag_remove("sel", "1.0", "end")
                 
-                # Add new highlight
-                self._text_input.tag_add("active_word", start_idx, end_idx)
+                # Set new selection (this will be highlighted in purple)
+                text_widget.tag_add("sel", start_idx, end_idx)
                 
                 # Smart scroll (only if not visible)
                 if not self._is_word_visible(start_idx):
@@ -1716,7 +1794,9 @@ class SiletiApp(ctk.CTk):
     def _is_word_visible(self, index: str) -> bool:
         """Check if text at index is visible in text widget."""
         try:
-            bbox = self._text_input.bbox(index)
+            # Access internal tkinter Text widget for bbox check
+            text_widget = self._text_input._textbox if hasattr(self._text_input, '_textbox') else self._text_input
+            bbox = text_widget.bbox(index)
             return bbox is not None
         except Exception:
             return False
@@ -1724,7 +1804,9 @@ class SiletiApp(ctk.CTk):
     def _clear_highlight(self) -> None:
         """Clear all highlighting."""
         try:
-            self._text_input.tag_remove("active_word", "1.0", "end")
+            # Access internal tkinter Text widget and clear selection
+            text_widget = self._text_input._textbox if hasattr(self._text_input, '_textbox') else self._text_input
+            text_widget.tag_remove("sel", "1.0", "end")
             self._last_highlighted_range = None
         except Exception:
             pass
