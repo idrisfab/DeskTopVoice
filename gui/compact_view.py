@@ -439,16 +439,24 @@ class CompactView(tk.Toplevel):
             bar.place(relx=0.5, rely=1.0, anchor="s")  # Anchor to bottom
             self._wave_bars.append(bar)
         
-        # RSVP label (hidden by default, shown during playback with highlighting)
-        self._rsvp_label = ctk.CTkLabel(
+        # RSVP container with fixed height to prevent wobbling
+        self._rsvp_container = ctk.CTkFrame(
             self._glass_panel,
-            text="",
-            font=ctk.CTkFont(family="Segoe UI", size=32, weight="bold"),
-            text_color=COLORS["text_primary"],
             fg_color="transparent",
-            height=40
+            height=50
         )
-        # Don't grid it yet - will be toggled with wave visualization
+        self._rsvp_container.grid_propagate(False)  # Prevent children from changing size
+        
+        # RSVP label (centered in fixed container)
+        self._rsvp_label = ctk.CTkLabel(
+            self._rsvp_container,
+            text="",
+            font=ctk.CTkFont(family="Segoe UI", size=26, weight="bold"),
+            text_color=COLORS["text_primary"],
+            fg_color="transparent"
+        )
+        self._rsvp_label.place(relx=0.5, rely=0.5, anchor="center")
+        # Don't grid container yet - will be toggled with wave visualization
     
     def _start_status_updates(self):
         """Start periodic status updates."""
@@ -568,22 +576,22 @@ class CompactView(tk.Toplevel):
             return
         
         try:
-            # Show RSVP, hide wave container
+            # Show RSVP container, hide wave container
             self._wave_container.grid_remove()
-            self._rsvp_label.grid(row=2, column=0, sticky="ew", padx=10, pady=(4, 8))
+            self._rsvp_container.grid(row=2, column=0, sticky="ew", padx=10, pady=(4, 8))
             
             # Set word
             self._rsvp_label.configure(text=word_text)
             
             # Animate: scale up + purple
             self._rsvp_label.configure(
-                font=ctk.CTkFont(family="Segoe UI", size=36, weight="bold"),
+                font=ctk.CTkFont(family="Segoe UI", size=30, weight="bold"),
                 text_color="#BF5AF2"
             )
             
             # After 100ms: scale down + white
             self.after(100, lambda: self._rsvp_label.configure(
-                font=ctk.CTkFont(family="Segoe UI", size=32, weight="bold"),
+                font=ctk.CTkFont(family="Segoe UI", size=26, weight="bold"),
                 text_color="#FFFFFF"
             ))
         except Exception as e:
@@ -592,7 +600,7 @@ class CompactView(tk.Toplevel):
     def hide_rsvp(self) -> None:
         """Hide RSVP and show wave visualization."""
         try:
-            self._rsvp_label.grid_remove()
+            self._rsvp_container.grid_remove()
             self._wave_container.grid(row=2, column=0, sticky="ew", padx=10, pady=(0, 4))
         except Exception:
             pass

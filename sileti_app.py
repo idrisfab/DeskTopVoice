@@ -1411,6 +1411,18 @@ class SiletiApp(ctk.CTk):
         # Step 5: Text area has content, check if we can reuse audio
         if not self._needs_regeneration() and self._current_audio_file:
             # Reuse existing audio - just play it
+            
+            # Restart word highlighter if enabled and timings available
+            if self._settings.synchronized_highlighting_enabled and self._current_word_timings:
+                if self._word_highlighter:
+                    self._word_highlighter.stop()
+                self._word_highlighter = WordHighlighter(
+                    self._current_word_timings,
+                    self._audio_player,
+                    self._on_highlight_change
+                )
+                self._word_highlighter.start()
+            
             self._audio_player.play(self._current_audio_file)
             self._play_btn.configure(text="⏸")
             self._update_status("Playing", "")
@@ -1453,6 +1465,17 @@ class SiletiApp(ctk.CTk):
             
             # Paused and same content -> resume
             if self._audio_player and self._audio_player.is_paused and not self._needs_regeneration():
+                # Restart word highlighter if enabled and timings available
+                if self._settings.synchronized_highlighting_enabled and self._current_word_timings:
+                    if self._word_highlighter:
+                        self._word_highlighter.stop()
+                    self._word_highlighter = WordHighlighter(
+                        self._current_word_timings,
+                        self._audio_player,
+                        self._on_highlight_change
+                    )
+                    self._word_highlighter.start()
+                
                 self._audio_player.resume()
                 self._play_btn.configure(text="⏸")
                 self._update_status("Playing", "")
@@ -1463,6 +1486,17 @@ class SiletiApp(ctk.CTk):
             
             # Stopped but audio exists for current content -> replay
             if not self._needs_regeneration() and self._current_audio_file:
+                # Restart word highlighter if enabled and timings available
+                if self._settings.synchronized_highlighting_enabled and self._current_word_timings:
+                    if self._word_highlighter:
+                        self._word_highlighter.stop()
+                    self._word_highlighter = WordHighlighter(
+                        self._current_word_timings,
+                        self._audio_player,
+                        self._on_highlight_change
+                    )
+                    self._word_highlighter.start()
+                
                 self._audio_player.play(self._current_audio_file)
                 self._play_btn.configure(text="⏸")
                 self._update_status("Playing", "")
@@ -1527,7 +1561,7 @@ class SiletiApp(ctk.CTk):
                 temp_dir = tempfile.gettempdir()
                 output_file = os.path.join(temp_dir, f"sileti_{uuid.uuid4().hex}.mp3")
                 
-                communicate = edge_tts.Communicate(text, voice, rate=speed)
+                communicate = edge_tts.Communicate(text, voice, rate=speed, boundary="WordBoundary")
                 
                 # Capture word timings during generation
                 word_timings = []
@@ -1646,6 +1680,7 @@ class SiletiApp(ctk.CTk):
     def _apply_highlight(self, word_data: Dict) -> None:
         """Apply highlight in main window + update RSVP in compact view."""
         if not self._settings.synchronized_highlighting_enabled:
+            print("[Highlighting] Skipped - feature disabled")
             return
         
         # Main window: text widget tag
@@ -1653,6 +1688,8 @@ class SiletiApp(ctk.CTk):
             try:
                 start_idx = f"1.0 + {word_data['char_start']}c"
                 end_idx = f"1.0 + {word_data['char_start'] + word_data['char_len']}c"
+                
+                print(f"[Highlighting] Main window: '{word_data['text']}' at {start_idx}-{end_idx}")
                 
                 # Remove previous highlight (incremental update)
                 if self._last_highlighted_range:
