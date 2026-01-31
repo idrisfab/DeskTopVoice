@@ -1532,19 +1532,28 @@ class SiletiApp(ctk.CTk):
                 # Capture word timings during generation
                 word_timings = []
                 
-                with open(output_file, "wb") as audio_file:
-                    for chunk in communicate.stream_sync():
-                        if chunk["type"] == "audio":
-                            audio_file.write(chunk["data"])
-                        elif chunk["type"] == "WordBoundary":
-                            # Extract word timing metadata
-                            word_timings.append({
-                                "offset_ms": chunk.get("offset", 0) / 10000,  # Convert to ms
-                                "duration_ms": chunk.get("duration", 0) / 10000,
-                                "text": chunk.get("text", ""),
-                                "char_start": chunk.get("text_offset", 0),
-                                "char_len": chunk.get("word_length", 0)
-                            })
+                # Use async stream to capture word boundaries
+                async def generate_with_timings():
+                    with open(output_file, "wb") as audio_file:
+                        async for chunk in communicate.stream():
+                            if chunk["type"] == "audio":
+                                audio_file.write(chunk["data"])
+                            elif chunk["type"] == "WordBoundary":
+                                # Extract word timing metadata
+                                word_timings.append({
+                                    "offset_ms": chunk.get("offset", 0) / 10000,  # Convert to ms
+                                    "duration_ms": chunk.get("duration", 0) / 10000,
+                                    "text": chunk.get("text", ""),
+                                    "char_start": chunk.get("text_offset", 0),
+                                    "char_len": chunk.get("word_length", 0)
+                                })
+                
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+                try:
+                    loop.run_until_complete(generate_with_timings())
+                finally:
+                    loop.close()
                 
                 # Verify file was created and has content
                 if os.path.exists(output_file) and os.path.getsize(output_file) > 0:

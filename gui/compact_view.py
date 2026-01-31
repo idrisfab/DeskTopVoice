@@ -194,8 +194,8 @@ class CompactView(tk.Toplevel):
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
         
-        window_width = 350
-        window_height = 105
+        window_width = 340
+        window_height = 140
         
         # Position in bottom-right, above taskbar
         x = screen_width - window_width - 20
