@@ -1,0 +1,37 @@
+# Build outputs
+build/
+dist/
+*.exe
+*.pkg
+*.msix
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.egg-info/
+*.egg
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Temp files
+*.tmp
+*.temp
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Large asset files (use releases instead)
+*.msix
+*.appx
