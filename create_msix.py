@@ -77,12 +77,16 @@ def prepare_package_directory(base_dir):
     
     # Create Assets subdirectory
     assets_dir = os.path.join(package_dir, "Assets")
-    os.makedirs(assets_dir)
+    os.makedirs(assets_dir, exist_ok=True)
+    if not os.path.isdir(assets_dir):
+        raise NotADirectoryError(f"Expected directory but found file: {assets_dir}")
     print(f"  ✓ Created: {assets_dir}")
     
     # Create assets subdirectory (lowercase - for runtime assets)
     runtime_assets_dir = os.path.join(package_dir, "assets")
-    os.makedirs(runtime_assets_dir)
+    os.makedirs(runtime_assets_dir, exist_ok=True)
+    if not os.path.isdir(runtime_assets_dir):
+        raise NotADirectoryError(f"Expected directory but found file: {runtime_assets_dir}")
     print(f"  ✓ Created: {runtime_assets_dir}")
     
     return package_dir

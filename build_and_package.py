@@ -15,6 +15,30 @@ from pathlib import Path
 
 APP_VERSION = "2.2.2.0"
 
+REQUIRED_PACKAGES = [
+    "customtkinter",
+    "edge_tts",
+    "pygame",
+    "keyboard",
+    "pyperclip",
+    "pystray",
+    "PIL",
+]
+
+
+def ensure_dependencies(base_dir):
+    """Ensure runtime dependencies are installed before PyInstaller analysis."""
+    missing = []
+    for package in REQUIRED_PACKAGES:
+        try:
+            __import__(package)
+        except ImportError:
+            missing.append(package)
+
+    if missing:
+        print(f"  Installing missing dependencies: {', '.join(missing)}")
+        subprocess.run([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"], cwd=base_dir, check=True)
+
 def print_header(text):
     print("\n" + "=" * 70)
     print(f"  {text}")
@@ -26,6 +50,9 @@ def print_step(step_num, total_steps, text):
 def build_exe(base_dir):
     """Build the EXE using PyInstaller."""
     print_step(1, 3, "Building Sileti.exe with PyInstaller...")
+
+    # Ensure runtime deps are installed so PyInstaller can bundle them
+    ensure_dependencies(base_dir)
     
     # Ensure assets exist
     assets_dir = os.path.join(base_dir, 'assets')
@@ -64,6 +91,9 @@ def build_exe(base_dir):
         "--windowed",
         "--noconfirm",
         "--add-data=assets;assets",
+        "--collect-all=customtkinter",
+        "--hidden-import=customtkinter",
+        "--hidden-import=darkdetect",
         "--hidden-import=pystray._win32",
         "--hidden-import=PIL._tkinter_finder",
     ]

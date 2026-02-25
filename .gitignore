@@ -28,6 +28,10 @@ venv/
 *.temp
 *.log
 
+# Local test/helper scripts
+test_*.py
+*_test.py
+
 # OS files
 .DS_Store
 Thumbs.db

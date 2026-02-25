@@ -7,6 +7,31 @@ import sys
 import subprocess
 import shutil
 
+
+REQUIRED_PACKAGES = [
+    "customtkinter",
+    "edge_tts",
+    "pygame",
+    "keyboard",
+    "pyperclip",
+    "pystray",
+    "PIL",
+]
+
+
+def ensure_dependencies() -> None:
+    """Ensure runtime dependencies used by the packaged EXE are installed."""
+    missing = []
+    for package in REQUIRED_PACKAGES:
+        try:
+            __import__(package)
+        except ImportError:
+            missing.append(package)
+
+    if missing:
+        print(f"  Installing missing dependencies: {', '.join(missing)}")
+        subprocess.run([sys.executable, "-m", "pip", "install", "-r", "requirements.txt"], check=True)
+
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     
@@ -51,6 +76,11 @@ def main():
         print("  Installing PyInstaller...")
         subprocess.run([sys.executable, "-m", "pip", "install", "pyinstaller"], check=True)
         print("  ✓ PyInstaller installed")
+
+    # Ensure all runtime dependencies are available to PyInstaller analysis
+    print("\n[2.5/3] Checking runtime dependencies...")
+    ensure_dependencies()
+    print("  ✓ Runtime dependencies available")
     
     # Step 3: Build executable
     print("\n[3/3] Building executable...")
@@ -66,6 +96,9 @@ def main():
         "--noconfirm",
         f"--icon={icon_path}",
         f"--add-data=assets;assets",
+        "--collect-all=customtkinter",
+        "--hidden-import=customtkinter",
+        "--hidden-import=darkdetect",
         "--hidden-import=pystray._win32",
         "--hidden-import=PIL._tkinter_finder",
         "sileti_app.py"

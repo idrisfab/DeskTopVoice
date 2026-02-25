@@ -5,7 +5,7 @@
          IgnorableNamespaces="uap rescap">
   
   <Identity Name="FabsoftX.Sileti"
-            Publisher="CN=d478cd4b-4ed8-49dd-95d5-abd6e58081ac"
+            Publisher="CN=201E40AB-CF5A-4123-8009-8648BC3A3484"
             Version="2.2.2.0"
             ProcessorArchitecture="x64" />
   
